@@ -21,6 +21,12 @@ export default function AdminLogin() {
         email, password,
       });
       if (authError) throw authError;
+      // The server checks ADMIN_USER_ID; a valid Supabase account alone is not enough.
+      const check = await fetch("/api/local-admin", { cache: "no-store" });
+      if (!check.ok) {
+        await supabase.auth.signOut();
+        throw new Error("Tu cuenta no tiene acceso de administrador.");
+      }
       router.replace("/admin");
       router.refresh();
     } catch {
