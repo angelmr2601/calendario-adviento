@@ -1,3 +1,4 @@
+import { canUseAdmin } from "@/lib/admin-auth";
 
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -19,48 +20,6 @@ const VALID_TYPES: SurpriseType[] = [
   "special",
 ];
 
-// Solo permitir acceso local durante desarrollo
-function allowed(
-  request: NextRequest,
-  modifying = false
-): boolean {
-  if (process.env.NODE_ENV !== "development") {
-    return false;
-  }
-
-  const host = request.headers.get("host") || "";
-
-  const localHost =
-    /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
-
-  if (!localHost) {
-    return false;
-  }
-
-  if (modifying) {
-    const origin = request.headers.get("origin");
-
-    if (!origin) {
-      return false;
-    }
-
-    try {
-      const originUrl = new URL(origin);
-
-      if (
-        originUrl.host !== host ||
-        originUrl.protocol !== "http:"
-      ) {
-        return false;
-      }
-    } catch {
-      return false;
-    }
-  }
-
-  return true;
-}
-
 // Leer las 24 sorpresas (de Supabase si está conectado, y si no del JSON)
 async function readSurprises(): Promise<Surprise[]> {
   return getAllSurprises();
@@ -68,11 +27,11 @@ async function readSurprises(): Promise<Surprise[]> {
 
 // Obtener sorpresas
 export async function GET(request: NextRequest) {
-  if (!allowed(request)) {
+  if (!(await canUseAdmin(request))) {
     return NextResponse.json(
       {
         error:
-          "Solo disponible en localhost durante desarrollo",
+          "Necesitas iniciar sesión como administrador",
       },
       { status: 403 }
     );
@@ -99,7 +58,7 @@ export async function GET(request: NextRequest) {
 
 // Actualizar una sorpresa
 export async function PUT(request: NextRequest) {
-  if (!allowed(request, true)) {
+  if (!(await canUseAdmin(request, true))) {
     return NextResponse.json(
       { error: "Acceso denegado" },
       { status: 403 }
