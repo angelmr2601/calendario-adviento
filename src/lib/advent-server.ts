@@ -64,7 +64,7 @@ export async function saveSurprise(next: Surprise, all: Surprise[]) {
 }
 
 export function unlockedOnServer(day: number, preview = false): boolean {
-  if (preview && process.env.NODE_ENV === "development") return true;
+  if (preview) return true; // Caller must authorize preview on the server first.
   const now = new Date();
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit",

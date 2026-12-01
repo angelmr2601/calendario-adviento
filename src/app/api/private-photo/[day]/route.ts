@@ -1,7 +1,8 @@
+import { canPreview } from "@/lib/admin-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { getAllSurprises, localPreview, unlockedOnServer } from "@/lib/advent-server";
+import { getAllSurprises, unlockedOnServer } from "@/lib/advent-server";
 import { getSupabase, MEMORIES_BUCKET } from "@/lib/supabase/server";
 
 type Context = { params: Promise<{ day: string }> };
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest, context: Context) {
   const { day: rawDay } = await context.params;
   const day = Number(rawDay);
   if (!Number.isInteger(day) || day < 1 || day > 24) return new NextResponse(null, { status: 404 });
-  const preview = localPreview(request.headers.get("host") || "", request.nextUrl.searchParams.get("preview") || "");
+  const preview = await canPreview(request.headers.get("host") || "", request.nextUrl.searchParams.get("preview") || "");
   if (!unlockedOnServer(day, preview)) return new NextResponse(null, { status: 404 });
   const surprise = (await getAllSurprises()).find((s) => s.day === day);
   if (!surprise || surprise.type !== "photo" || !surprise.image) return new NextResponse(null, { status: 404 });

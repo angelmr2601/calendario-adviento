@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { headers } from "next/headers";
 import CalendarClient from "@/components/CalendarClient";
-import { getAllSurprises, localPreview, unlockedOnServer } from "@/lib/advent-server";
+import { getAllSurprises, unlockedOnServer } from "@/lib/advent-server";
+import { canPreview } from "@/lib/admin-auth";
 import { getProgress } from "@/lib/progress-server";
 import type { Surprise } from "@/data/surprises";
 
@@ -15,7 +16,7 @@ async function CalendarData({ searchParams }: Props) {
   const [params, requestHeaders, all, progress] = await Promise.all([
     searchParams, headers(), getAllSurprises(), getProgress(),
   ]);
-  const preview = localPreview(requestHeaders.get("host") || "", params.preview);
+  const preview = await canPreview(requestHeaders.get("host") || "", params.preview);
   const days: DayItem[] = Array.from({ length: 24 }, (_, index) => {
     const day = index + 1;
     const unlocked = unlockedOnServer(day, preview);

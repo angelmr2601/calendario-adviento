@@ -1,3 +1,4 @@
+import { canUseAdmin } from "@/lib/admin-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,11 +8,8 @@ import { getSupabase, MEMORIES_BUCKET } from "@/lib/supabase/server";
 
 
 export async function POST(request: NextRequest) {
-  if (process.env.NODE_ENV !== "development") return NextResponse.json({ error: "Disponible solo en desarrollo" }, { status: 403 });
-  const host = request.headers.get("host") || "";
-  const origin = request.headers.get("origin") || "";
-  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) || !origin || new URL(origin).host !== host) {
-    return NextResponse.json({ error: "Acceso denegado" }, { status: 403 });
+  if (!(await canUseAdmin(request, true))) {
+    return NextResponse.json({ error: "Acceso de administrador requerido" }, { status: 403 });
   }
   try {
     const form = await request.formData();
