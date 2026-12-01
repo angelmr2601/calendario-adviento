@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import type { Surprise, SurpriseType } from "@/data/surprises";
 
 const types: { value: SurpriseType; label: string; emoji: string }[] = [
@@ -12,6 +14,7 @@ const types: { value: SurpriseType; label: string; emoji: string }[] = [
 ];
 
 export default function AdminPage() {
+  const router = useRouter();
   const [days, setDays] = useState<Surprise[]>([]);
   const [selected, setSelected] = useState(1);
   const [draft, setDraft] = useState<Surprise | null>(null);
@@ -22,10 +25,10 @@ export default function AdminPage() {
 
   useEffect(() => {
     fetch("/api/local-admin", { cache: "no-store" })
-      .then(async res => { if (!res.ok) throw new Error("Editor disponible solo en localhost con npm run dev"); setStorage(res.headers.get("x-storage") || "json"); return res.json(); })
+      .then(async res => { if (res.status === 403) { router.replace("/admin/login"); throw new Error("Inicia sesión como administrador."); } if (!res.ok) throw new Error("No se pudo cargar el editor"); setStorage(res.headers.get("x-storage") || "json"); return res.json(); })
       .then((items: Surprise[]) => { setDays(items); setDraft({ ...items[0], options: [...(items[0].options || [])] }); })
       .catch(err => setMessage(err.message));
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     fetch("/api/local-admin/progress", { cache: "no-store" })
@@ -87,8 +90,11 @@ export default function AdminPage() {
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
           <div><p className="text-xs font-bold uppercase tracking-[.23em] text-[#8b1e2d]">🎄 Navidad 2026</p>
             <h1 className="font-serif text-3xl font-bold sm:text-4xl">Editor de sorpresas</h1>
-            <p className="mt-1 text-sm text-gray-600">Solo funciona en tu ordenador, durante el desarrollo.</p></div>
-          <a href="/?preview=true" className="rounded-full bg-[#173b2b] px-5 py-3 text-sm font-semibold text-white">Ver calendario ↗</a>
+            <p className="mt-1 text-sm text-gray-600">Panel protegido por tu cuenta de administrador.</p></div>
+          <div className="flex flex-wrap gap-2">
+            <a href="/?preview=true" className="rounded-full bg-[#173b2b] px-5 py-3 text-sm font-semibold text-white">Ver calendario ↗</a>
+            <button type="button" onClick={async () => { await createClient().auth.signOut(); router.replace("/admin/login"); router.refresh(); }} className="rounded-full border border-[#173b2b] px-5 py-3 text-sm font-semibold">Cerrar sesión</button>
+          </div>
         </div>
         <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
           <aside className="rounded-2xl border border-amber-700/15 bg-white p-4 shadow-sm">
