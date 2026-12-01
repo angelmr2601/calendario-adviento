@@ -15,22 +15,51 @@ export default function AdminLogin() {
     event.preventDefault();
     setBusy(true);
     setError("");
+
     try {
       const supabase = createClient();
       const { error: authError } = await supabase.auth.signInWithPassword({
-        email, password,
+        email: email.trim(),
+        password,
       });
-      if (authError) throw authError;
-      // The server checks ADMIN_USER_ID; a valid Supabase account alone is not enough.
-      const check = await fetch("/api/local-admin", { cache: "no-store" });
-      if (!check.ok) {
-        await supabase.auth.signOut();
-        throw new Error("Tu cuenta no tiene acceso de administrador.");
+
+      if (authError) {
+        if (authError.message.toLowerCase().includes("invalid login")) {
+          throw new Error("Correo o contraseña incorrectos. Comprueba tu usuario en Supabase → Authentication → Users.");
+        }
+        if (authError.message.toLowerCase().includes("email not confirmed")) {
+          throw new Error("Confirma el correo de este usuario en Supabase Auth antes de iniciar sesión.");
+        }
+        throw new Error("Supabase Auth ha rechazado el inicio de sesión: " + authError.message);
       }
+
+      // Sign-in succeeded. Validate administrator permissions on the server,
+      // never on the basis of browser-side session data alone.
+      let check: Response;
+      try {
+        check = await fetch("/api/local-admin", {
+          method: "GET",
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+      } catch {
+        throw new Error("La sesión se inició, pero no se pudo consultar la API del administrador.");
+      }
+
+      if (check.status === 403) {
+        await supabase.auth.signOut();
+        throw new Error(
+          "Inicio de sesión correcto, pero acceso denegado (403). Comprueba que ADMIN_USER_ID en Vercel Production coincide con el UID de Authentication → Users y vuelve a desplegar."
+        );
+      }
+      if (!check.ok) {
+        throw new Error(`Inicio de sesión correcto, pero la API del administrador devuelve HTTP ${check.status}.`);
+      }
+
       router.replace("/admin");
       router.refresh();
-    } catch {
-      setError("No se pudo iniciar sesión. Revisa tus credenciales y permisos.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Error inesperado durante el inicio de sesión.");
     } finally {
       setBusy(false);
     }
